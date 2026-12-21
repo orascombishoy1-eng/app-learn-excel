@@ -10,6 +10,7 @@ import type {
 import { DIFFICULTY_LABELS } from '../types/academy';
 import { buildFullBackupJsonBlob, exportFullBackupJson } from '../utils/excelExport';
 import { GoogleDriveExportButton } from './GoogleDriveExportButton';
+import { InlineFormulaInput } from './InlineFormulaInput';
 
 interface AdminCmsViewProps {
   formulas: ExcelFormula[];
@@ -209,14 +210,15 @@ export function AdminCmsView({
               placeholder="اسم الدالة بالإنجليزي (مثلاً TEXTSPLIT)"
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm"
             />
-            <input
-              type="text"
-              dir="ltr"
-              value={syntax}
-              onChange={(e) => setSyntax(e.target.value)}
-              placeholder="الصيغة الأساسية TEXTSPLIT(text, col_delimiter)"
-              className="formula-ltr w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-xs"
-            />
+            <div className="flex items-center rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 focus-within:border-emerald-600">
+              <InlineFormulaInput
+                value={syntax}
+                onChange={setSyntax}
+                placeholder="الصيغة الأساسية TEXTSPLIT(text, col_delimiter)"
+                ariaLabel="الصيغة الأساسية للمعادلة"
+                className="text-xs"
+              />
+            </div>
             <div className="grid grid-cols-2 gap-2">
               <select
                 value={catId}
@@ -356,15 +358,16 @@ export function AdminCmsView({
               <option value="pro">محترف</option>
             </select>
           </div>
-          <input
-            type="text"
-            dir="ltr"
-            required
-            value={exFormula}
-            onChange={(e) => setExFormula(e.target.value)}
-            placeholder='=SUMIFS(...)'
-            className="formula-ltr w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm"
-          />
+          <div className="flex items-center rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0D1613] px-3 py-2 focus-within:border-emerald-600">
+            <InlineFormulaInput
+              value={exFormula}
+              onChange={setExFormula}
+              placeholder="=SUMIFS(...)"
+              required
+              ariaLabel="صيغة المثال المخصص"
+              className="text-sm"
+            />
+          </div>
           <input
             type="text"
             value={exResult}

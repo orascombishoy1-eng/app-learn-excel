@@ -22,7 +22,8 @@ import {
 import { evaluateFormula, suggestFormulaFix } from '../engine/formulaEngine';
 import { smartSearchFormulas } from '../utils/smartSearch';
 import { exportSheetToXlsx } from '../utils/excelExport';
-import { FormulaCode } from './FormulaCode';
+import { FormulaCode, FormulaText } from './FormulaCode';
+import { InlineFormulaInput } from './InlineFormulaInput';
 import { SpreadsheetTable } from './SpreadsheetTable';
 
 // ================= 1. COMPARE FORMULAS =================
@@ -269,7 +270,12 @@ export function GeneratorView({
 }
 
 // ================= 3. FORMULA DEBUGGER (100% OFFLINE) =================
-export function DebuggerView({ onTryInLab }: { onTryInLab: (formula: string) => void }) {
+export function DebuggerView({
+  onTryInLab,
+}: {
+  formulas?: ExcelFormula[];
+  onTryInLab: (formula: string) => void;
+}) {
   const [formula, setFormula] = useState('=VLOKUP("أحمد"، A2:D9، 4، FALSE');
   const [localFix, setLocalFix] = useState<{ fixed: string; notes: string[] } | null>(null);
 
@@ -287,16 +293,21 @@ export function DebuggerView({ onTryInLab }: { onTryInLab: (formula: string) => 
       </div>
 
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121C19] p-6 space-y-4">
-        <label className="block space-y-1.5 text-sm">
-          <span className="font-semibold">المعادلة اللي فيها مشكلة</span>
-          <input
-            type="text"
-            dir="ltr"
-            value={formula}
-            onChange={(e) => setFormula(e.target.value)}
-            className="formula-ltr w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0D1613] px-3.5 py-2.5 text-sm"
-          />
-        </label>
+        <div className="block space-y-1.5 text-sm">
+          <label htmlFor="debugger-formula-input" className="font-semibold block">
+            المعادلة اللي فيها مشكلة
+          </label>
+          <div className="flex items-center rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0D1613] px-3.5 py-2.5 focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600/20">
+            <InlineFormulaInput
+              id="debugger-formula-input"
+              value={formula}
+              onChange={setFormula}
+              onSubmit={handleQuickCheck}
+              ariaLabel="المعادلة اللي فيها مشكلة"
+              className="text-sm"
+            />
+          </div>
+        </div>
         <div className="flex flex-wrap gap-2.5">
           <button
             type="button"
@@ -359,7 +370,9 @@ export function GlossaryView() {
               <span className="formula-ltr text-xs font-semibold text-emerald-700 dark:text-emerald-400">{g.termEn}</span>
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{g.explanation}</p>
-            <div className="formula-ltr text-xs bg-slate-50 dark:bg-[#0D1613] rounded px-3 py-1.5 text-slate-700 dark:text-slate-300">{g.example}</div>
+            <div className="text-xs bg-slate-50 dark:bg-[#0D1613] rounded px-3 py-1.5 text-slate-700 dark:text-slate-300 overflow-x-auto">
+              <FormulaText formula={g.example} colored={false} />
+            </div>
           </div>
         ))}
       </div>
@@ -588,6 +601,7 @@ export function ChallengesView({
   completedIds,
   onCompleteChallenge,
 }: {
+  formulas?: ExcelFormula[];
   completedIds: string[];
   onCompleteChallenge: (id: string) => void;
 }) {
@@ -643,14 +657,16 @@ export function ChallengesView({
               <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">المطلوب: {ch.goal}</p>
 
               <div className="flex flex-col sm:flex-row gap-2">
-                <input
-                  type="text"
-                  dir="ltr"
-                  value={answers[ch.id] || ''}
-                  onChange={(e) => setAnswers((p) => ({ ...p, [ch.id]: e.target.value }))}
-                  placeholder="= اكتب معادلتك هنا..."
-                  className="formula-ltr flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0D1613] px-3.5 py-2 text-sm"
-                />
+                <div className="flex-1 min-w-0 flex items-center rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0D1613] px-3.5 py-2 focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600/20">
+                  <InlineFormulaInput
+                    value={answers[ch.id] || ''}
+                    onChange={(next) => setAnswers((p) => ({ ...p, [ch.id]: next }))}
+                    onSubmit={() => checkChallenge(ch.id)}
+                    placeholder="= اكتب معادلتك هنا..."
+                    ariaLabel={`إجابة تحدي ${ch.title}`}
+                    className="text-sm"
+                  />
+                </div>
                 <button
                   type="button"
                   onClick={() => checkChallenge(ch.id)}
@@ -719,8 +735,8 @@ export function NestedView({ onTryInLab }: { onTryInLab: (formula: string) => vo
               {nb.layers.map((layer) => (
                 <div key={layer.step} className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0D1613] p-4 space-y-2">
                   <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400">{layer.step}</p>
-                  <code className="formula-ltr block text-xs font-semibold text-slate-900 dark:text-white overflow-x-auto">
-                    {layer.snippet}
+                  <code className="block text-xs font-semibold text-slate-900 dark:text-white overflow-x-auto">
+                    <FormulaText formula={layer.snippet} colored={false} />
                   </code>
                   <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{layer.explanation}</p>
                 </div>

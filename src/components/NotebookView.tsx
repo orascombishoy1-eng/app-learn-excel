@@ -11,15 +11,17 @@ import {
   Check,
   X,
 } from 'lucide-react';
-import type { LearningStatus, NotebookFolder, NotebookItem } from '../types/academy';
+import type { ExcelFormula, LearningStatus, NotebookFolder, NotebookItem } from '../types/academy';
 import { PRIORITY_LABELS, STATUS_LABELS, STATUS_ORDER } from '../types/academy';
 import { buildNotebookXlsxBlob, exportNotebookToXlsx } from '../utils/excelExport';
-import { FormulaCode } from './FormulaCode';
+import { FormulaCode, FormulaText } from './FormulaCode';
+import { InlineFormulaInput } from './InlineFormulaInput';
 import { GoogleDriveExportButton } from './GoogleDriveExportButton';
 
 interface NotebookViewProps {
   items: NotebookItem[];
   folders: NotebookFolder[];
+  formulas?: ExcelFormula[];
   onSaveItem: (item: NotebookItem) => void;
   onDeleteItem: (id: string) => void;
   onAddFolder: (name: string) => void;
@@ -31,6 +33,7 @@ const PRIORITY_RANK = { high: 0, medium: 1, low: 2 };
 export function NotebookView({
   items,
   folders,
+  formulas,
   onSaveItem,
   onDeleteItem,
   onAddFolder,
@@ -340,8 +343,8 @@ export function NotebookView({
                 <div className="space-y-1 pt-1">
                   <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">أمثلتي الخاصة:</p>
                   {it.customExamples.map((ex, i) => (
-                    <div key={i} className="formula-ltr text-[11px] text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-[#0D1613] rounded px-2 py-1 overflow-x-auto">
-                      {ex}
+                    <div key={i} className="text-[11px] text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-[#0D1613] rounded px-2 py-1 overflow-x-auto">
+                      <FormulaText formula={ex} colored={false} />
                     </div>
                   ))}
                 </div>
@@ -433,18 +436,23 @@ export function NotebookView({
               />
             </label>
 
-            <label className="block space-y-1 text-xs">
-              <span className="font-semibold text-slate-700 dark:text-slate-300">الصيغة / المعادلة *</span>
-              <input
-                type="text"
-                dir="ltr"
-                required
-                value={editing.formulaSyntax}
-                onChange={(e) => setEditing({ ...editing, formulaSyntax: e.target.value })}
-                placeholder='=SUMIFS(D2:D9,B2:B9,"القاهرة")'
-                className="formula-ltr w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm focus:outline-none focus:border-emerald-600"
-              />
-            </label>
+            <div className="block space-y-1.5 text-xs">
+              <label htmlFor="notebook-formula-syntax" className="font-semibold text-slate-700 dark:text-slate-300 block">
+                الصيغة / المعادلة *
+              </label>
+              <div className="flex items-center rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0D1613] px-3 py-2 focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600/20">
+                <InlineFormulaInput
+                  key={editing.id}
+                  id="notebook-formula-syntax"
+                  value={editing.formulaSyntax}
+                  onChange={(next) => setEditing({ ...editing, formulaSyntax: next })}
+                  placeholder='=SUMIFS(D2:D9,B2:B9,"القاهرة")'
+                  required
+                  ariaLabel="الصيغة أو المعادلة"
+                  className="text-sm"
+                />
+              </div>
+            </div>
 
             <div className="grid grid-cols-2 gap-3">
               <label className="space-y-1 text-xs">
@@ -498,15 +506,16 @@ export function NotebookView({
 
             <div className="space-y-1.5 text-xs">
               <span className="font-semibold text-slate-700 dark:text-slate-300">إضافة مثال خاص</span>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  dir="ltr"
-                  value={newExampleText}
-                  onChange={(e) => setNewExampleText(e.target.value)}
-                  placeholder="=SUMIF(...)"
-                  className="formula-ltr flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-1.5 text-xs"
-                />
+              <div className="flex items-center gap-2">
+                <div className="flex-1 min-w-0 flex items-center rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0D1613] px-3 py-1.5 focus-within:border-emerald-600">
+                  <InlineFormulaInput
+                    value={newExampleText}
+                    onChange={setNewExampleText}
+                    placeholder="=SUMIF(...)"
+                    ariaLabel="صيغة المثال الخاص"
+                    className="text-xs"
+                  />
+                </div>
                 <button
                   type="button"
                   onClick={() => {
@@ -517,7 +526,7 @@ export function NotebookView({
                     });
                     setNewExampleText('');
                   }}
-                  className="rounded-lg bg-slate-200 dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                  className="rounded-lg bg-slate-200 dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold cursor-pointer shrink-0"
                 >
                   ضيف
                 </button>
@@ -526,7 +535,7 @@ export function NotebookView({
                 <div className="space-y-1 pt-1">
                   {editing.customExamples.map((ex, i) => (
                     <div key={i} className="flex items-center justify-between gap-2 bg-slate-50 dark:bg-[#0D1613] px-2 py-1 rounded">
-                      <span className="formula-ltr truncate">{ex}</span>
+                      <FormulaText formula={ex} colored={false} className="truncate" />
                       <button
                         type="button"
                         onClick={() =>

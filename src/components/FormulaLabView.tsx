@@ -9,17 +9,29 @@ import {
   CheckCircle2,
   Bookmark,
   ArrowRight,
+  Copy,
+  Check,
 } from 'lucide-react';
 import type { CellPrimitive, ExcelFormula } from '../types/academy';
 import { SAMPLE_DATASETS, DATASET_BY_ID } from '../data/datasets';
 import labBanner from '../assets/images/formula_lab_banner_1797853511189.jpg';
 import {
   evaluateFormula,
-  highlightFormulaTokens,
   detectActiveFunctionCall,
   suggestFormulaFix,
 } from '../engine/formulaEngine';
 import { exportSheetToXlsx, importXlsxToRows } from '../utils/excelExport';
+import {
+  convertFormulaToSemicolon,
+  hasArabicText,
+  hasOutsideQuoteComma,
+  parseOuterFormulaCall,
+} from '../utils/formulaBidi';
+import { FormulaText } from './FormulaCode';
+import {
+  InlineFormulaInput,
+  type InlineFormulaInputHandle,
+} from './InlineFormulaInput';
 import { SpreadsheetTable } from './SpreadsheetTable';
 
 interface FormulaLabViewProps {
@@ -31,19 +43,6 @@ interface FormulaLabViewProps {
   onSaveCustomToNotebook: (formulaStr: string, title: string) => void;
   onLogLabRun: (formulaStr: string) => void;
 }
-
-const TOKEN_CLASSES: Record<string, string> = {
-  function: 'text-emerald-700 dark:text-emerald-400 font-semibold',
-  cell: 'text-sky-700 dark:text-sky-300',
-  string: 'text-amber-700 dark:text-amber-300',
-  number: 'text-violet-700 dark:text-violet-300',
-  boolean: 'text-indigo-700 dark:text-indigo-300 font-semibold',
-  error: 'text-red-600 dark:text-red-400 font-semibold',
-  operator: 'text-slate-600 dark:text-slate-400',
-  paren: 'text-slate-500 dark:text-slate-400',
-  comma: 'text-slate-500 dark:text-slate-400',
-  whitespace: '',
-};
 
 export function FormulaLabView({
   formulas,
@@ -63,19 +62,15 @@ export function FormulaLabView({
     initialFormula || startDs.suggestedFormulas?.[0] || '=SUMIF(A2:A9,"أحمد علي",D2:D9)'
   );
   const [cursorPos, setCursorPos] = useState(formulaInput.length);
+  const [copiedMode, setCopiedMode] = useState<'comma' | 'semi' | null>(null);
   const [fixNotes, setFixNotes] = useState<string[]>([]);
   const [uploadError, setUploadError] = useState('');
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<InlineFormulaInputHandle>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const evalResult = useMemo(
     () => evaluateFormula(formulaInput, rows),
     [formulaInput, rows]
-  );
-
-  const tokens = useMemo(
-    () => highlightFormulaTokens(formulaInput),
-    [formulaInput]
   );
 
   const activeCall = useMemo(
@@ -87,6 +82,27 @@ export function FormulaLabView({
     if (!activeCall) return null;
     return formulas.find((f) => f.name === activeCall.name) || null;
   }, [activeCall, formulas]);
+
+  const outerCall = useMemo(
+    () => parseOuterFormulaCall(formulaInput),
+    [formulaInput]
+  );
+
+  const outerFormulaDoc = useMemo(() => {
+    if (!outerCall) return null;
+    return formulas.find((f) => f.name.toUpperCase() === outerCall.fnName) || null;
+  }, [outerCall, formulas]);
+
+  const showArabicOrderBreakdown =
+    hasArabicText(formulaInput) && Boolean(outerCall && outerCall.args.length >= 2);
+  const canCopySemi = hasOutsideQuoteComma(formulaInput);
+
+  const handleCopyLabFormula = (mode: 'comma' | 'semi') => {
+    const payload = mode === 'semi' ? convertFormulaToSemicolon(formulaInput) : formulaInput;
+    navigator.clipboard?.writeText(payload).catch(() => {});
+    setCopiedMode(mode);
+    setTimeout(() => setCopiedMode(null), 1600);
+  };
 
   // Autocomplete suggestion for current word being typed
   const autocompleteSuggestions = useMemo(() => {
@@ -119,9 +135,12 @@ export function FormulaLabView({
     const before = formulaInput.slice(0, cursorPos).replace(/([A-Za-z.]+)$/, '');
     const after = formulaInput.slice(cursorPos);
     const next = `${before}${fnName}(${after}`;
+    const nextCursor = (before + fnName + '(').length;
     setFormulaInput(next);
-    setCursorPos((before + fnName + '(').length);
-    inputRef.current?.focus();
+    setCursorPos(nextCursor);
+    requestAnimationFrame(() => {
+      inputRef.current?.focusAtOffset(nextCursor);
+    });
   };
 
   const handleAutoFix = () => {
@@ -297,47 +316,92 @@ export function FormulaLabView({
         </div>
 
         <div className="flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#0D1613] px-3.5 py-2.5 focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600/20">
-          <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400 select-none">fx</span>
-          <input
+          <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400 select-none shrink-0">fx</span>
+          <InlineFormulaInput
             ref={inputRef}
             id="lab-formula-input"
-            type="text"
-            dir="ltr"
             value={formulaInput}
-            onChange={(e) => {
-              setFormulaInput(e.target.value);
-              setCursorPos(e.target.selectionStart ?? e.target.value.length);
+            onChange={(next) => {
+              setFormulaInput(next);
+              setFixNotes([]);
             }}
-            onClick={(e) => setCursorPos(e.currentTarget.selectionStart ?? 0)}
-            onKeyUp={(e) => setCursorPos(e.currentTarget.selectionStart ?? 0)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') onLogLabRun(formulaInput);
-            }}
+            onCursorChange={setCursorPos}
+            onSubmit={() => onLogLabRun(formulaInput)}
             placeholder='=SUMIFS(D2:D9,B2:B9,"القاهرة")'
-            className="formula-ltr w-full bg-transparent text-sm text-slate-900 dark:text-white focus:outline-none"
+            ariaLabel="شريط المعادلة"
+            className="text-sm py-0.5"
           />
-          <button
-            type="button"
-            onClick={() => onLogLabRun(formulaInput)}
-            aria-label="احسب المعادلة"
-            className="inline-flex items-center gap-1 rounded-md bg-[#0F7652] hover:bg-[#0B5D40] px-3 py-1 text-xs font-semibold text-white shrink-0 cursor-pointer"
-          >
-            <Play className="w-3 h-3" />
-            <span>احسب</span>
-          </button>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => handleCopyLabFormula('comma')}
+              aria-label="نسخ المعادلة من المعمل"
+              title="نسخ المعادلة"
+              className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-emerald-700 dark:hover:text-emerald-400 cursor-pointer"
+            >
+              {copiedMode === 'comma' ? (
+                <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              ) : (
+                <Copy className="w-3.5 h-3.5" />
+              )}
+            </button>
+            {canCopySemi && (
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => handleCopyLabFormula('semi')}
+                aria-label="نسخ المعادلة بفاصلة منقوطة"
+                title="نسخ بفاصلة منقوطة (;) لإعدادات Excel العربية أو الأوروبية"
+                className="hidden sm:inline-flex items-center rounded-md border border-slate-200 dark:border-slate-700 px-2 py-1 text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-400 hover:border-emerald-500/60 cursor-pointer whitespace-nowrap"
+              >
+                {copiedMode === 'semi' ? 'اتنسخت (;)' : 'نسخ (;)'}
+              </button>
+            )}
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => onLogLabRun(formulaInput)}
+              aria-label="احسب المعادلة"
+              className="inline-flex items-center gap-1 rounded-md bg-[#0F7652] hover:bg-[#0B5D40] px-3 py-1 text-xs font-semibold text-white shrink-0 cursor-pointer"
+            >
+              <Play className="w-3 h-3" />
+              <span>احسب</span>
+            </button>
+          </div>
         </div>
 
-        {/* Syntax Highlight Preview */}
-        <div className="flex items-center gap-2 text-xs px-1 overflow-x-auto whitespace-nowrap">
-          <span className="font-sans text-slate-500 dark:text-slate-400 shrink-0">تلوين الصيغة:</span>
-          <span dir="ltr" className="font-mono inline-block text-slate-600 dark:text-slate-300">
-            {tokens.map((t, i) => (
-              <span key={i} className={TOKEN_CLASSES[t.type] || ''}>
-                {t.text}
-              </span>
-            ))}
-          </span>
-        </div>
+        {/* Ordered Argument Breakdown for formulas containing Arabic text */}
+        {showArabicOrderBreakdown && outerCall && (
+          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0D1613] p-3 space-y-2 text-xs">
+            <p className="font-bold text-slate-700 dark:text-slate-200">
+              ترتيب معاملات الدالة <bdi dir="ltr" className="font-mono text-emerald-700 dark:text-emerald-400">{outerCall.fnName}</bdi>:
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              {outerCall.args.map((arg, idx) => {
+                const param = outerFormulaDoc?.parameters[idx];
+                return (
+                  <div
+                    key={idx}
+                    className="rounded-md border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#121C19] px-2.5 py-2 space-y-1 min-w-0"
+                  >
+                    <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                      <span className="inline-flex items-center justify-center w-4 h-4 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-bold tabular-nums shrink-0">
+                        {idx + 1}
+                      </span>
+                      <span dir="ltr" className="font-mono truncate">
+                        {param ? param.name : `المعامل ${idx + 1}`}
+                      </span>
+                    </div>
+                    <div dir="ltr" className="overflow-x-auto whitespace-nowrap text-left text-xs font-medium">
+                      <FormulaText formula={arg} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Autocomplete Bar */}
         {autocompleteSuggestions.length > 0 && (
@@ -359,8 +423,8 @@ export function FormulaLabView({
         {/* Active Parameter Live Help */}
         {activeFormulaDoc && activeCall && (
           <div className="rounded-lg border border-sky-200 dark:border-sky-900/70 bg-sky-50/70 dark:bg-sky-950/30 p-3 text-xs space-y-1">
-            <div className="formula-ltr font-semibold text-sky-900 dark:text-sky-200">
-              {activeFormulaDoc.syntax}
+            <div className="font-semibold text-sky-900 dark:text-sky-200">
+              <FormulaText formula={activeFormulaDoc.syntax} colored={false} />
             </div>
             <p className="text-sky-800 dark:text-sky-300">
               {activeFormulaDoc.parameters[activeCall.argIndex]
@@ -416,7 +480,10 @@ export function FormulaLabView({
             <SpreadsheetTable rows={evalResult.arrayRows as CellPrimitive[][]} highlightHeader={false} compact />
           ) : (
             <div
-              className={`formula-ltr text-2xl font-bold ${
+              dir={hasArabicText(evalResult.displayValue || '') ? 'auto' : 'ltr'}
+              className={`${
+                hasArabicText(evalResult.displayValue || '') ? 'font-sans' : 'formula-ltr'
+              } text-2xl font-bold ${
                 evalResult.error ? 'text-red-600 dark:text-red-400' : 'text-slate-900 dark:text-white'
               }`}
             >

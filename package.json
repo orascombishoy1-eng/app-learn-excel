@@ -12,7 +12,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/data/formulas.test.ts src/engine/formulaEngine.test.ts src/utils/bulkFormulaLink.test.ts src/utils/googleDrive.test.ts"
+    "test": "tsx --test src/data/formulas.test.ts src/engine/formulaEngine.test.ts src/utils/bulkFormulaLink.test.ts src/utils/googleDrive.test.ts src/utils/formulaBidi.test.ts"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

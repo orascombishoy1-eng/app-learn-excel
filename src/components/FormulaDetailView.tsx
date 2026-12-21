@@ -25,7 +25,8 @@ import type {
 import { DIFFICULTY_LABELS, STATUS_LABELS, STATUS_ORDER } from '../types/academy';
 import { DATASET_BY_ID } from '../data/datasets';
 import { getFormulaExampleBank } from '../data/exampleBank';
-import { FormulaCode } from './FormulaCode';
+import { FormulaCode, FormulaText } from './FormulaCode';
+import { hasArabicText } from '../utils/formulaBidi';
 import { SpreadsheetTable } from './SpreadsheetTable';
 
 interface FormulaDetailViewProps {
@@ -323,7 +324,7 @@ export function FormulaDetailView({
                     {variant.example && (
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-100 dark:border-slate-800">
                         <code className="formula-ltr text-xs text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-[#0D1613] px-2 py-1 rounded max-w-full overflow-x-auto">
-                          {variant.example}
+                          <FormulaText formula={variant.example} colored={false} />
                         </code>
                         <button
                           type="button"
@@ -566,9 +567,18 @@ export function FormulaDetailView({
 
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span className="text-slate-500 dark:text-slate-400 font-medium">النتيجة الفعلية:</span>
-                  <code className="formula-ltr font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded max-w-full overflow-x-auto whitespace-pre-wrap">
-                    {ex.expectedResult}
-                  </code>
+                  {hasArabicText(ex.expectedResult) ? (
+                    <bdi
+                      dir="auto"
+                      className="font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded max-w-full overflow-x-auto whitespace-pre-wrap"
+                    >
+                      {ex.expectedResult}
+                    </bdi>
+                  ) : (
+                    <code className="formula-ltr font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded max-w-full overflow-x-auto whitespace-pre-wrap">
+                      {ex.expectedResult}
+                    </code>
+                  )}
                 </div>
 
                 <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">

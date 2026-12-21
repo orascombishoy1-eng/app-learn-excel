@@ -656,6 +656,7 @@ export default function App() {
             <NotebookView
               items={dbState.notebook || []}
               folders={dbState.folders || []}
+              formulas={formulas}
               onSaveItem={(item) => {
                 updateDb((prev) => {
                   const exists = prev.notebook.some((n) => n.id === item.id);
@@ -735,7 +736,7 @@ export default function App() {
 
           {section === 'compare' && <CompareView formulas={formulas} onOpenFormula={openFormula} />}
           {section === 'generator' && <GeneratorView formulas={formulas} onTryInLab={(f) => tryInLab(f)} />}
-          {section === 'debugger' && <DebuggerView onTryInLab={(f) => tryInLab(f)} />}
+          {section === 'debugger' && <DebuggerView formulas={formulas} onTryInLab={(f) => tryInLab(f)} />}
           {section === 'glossary' && <GlossaryView />}
           {section === 'errors' && <ErrorsView />}
           {section === 'shortcuts' && <ShortcutsView />}
@@ -756,6 +757,7 @@ export default function App() {
           )}
           {section === 'challenges' && (
             <ChallengesView
+              formulas={formulas}
               completedIds={dbState.quizStats?.completedChallenges || []}
               onCompleteChallenge={(chId) =>
                 updateDb((prev) => {
