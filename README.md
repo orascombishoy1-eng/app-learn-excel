@@ -1,11 +1,40 @@
-<div align="center">
+# أكاديمية إكسل بالمصري
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+أكاديمية تعليمية تفاعلية تعمل بدون إنترنت (PWA) لشرح وتجربة معادلات Microsoft Excel بالعامية المصرية، مع محرك حسابات فعلي ومجلدات منظمة ونسخ احتياطي وتصدير إلى Excel وGoogle Drive.
 
-  <h1>Built with AI Studio</h2>
+## المزايا الأساسية
+- شرح 97 معادلة مع بنك أمثلة تفاعلية وتطبيق فوري في معمل المعادلات أوفلاين.
+- إنشاء وإدارة المجلدات وربط المعادلات دفعة واحدة مع وضع إخفاء/إظهار المعادلات.
+- تصدير الملفات إلى Excel وJSON وGoogle Drive.
+- دعم كامل للتثبيت كتطبيق أوفلاين (PWA) أو التحويل إلى تطبيق Android (APK) عبر GitHub Actions.
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## التشغيل محلياً
+```bash
+npm install
+npm run dev
+```
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## الاختبارات والبناء
+```bash
+npm test          # تشغيل اختبارات الوحدة
+npm run lint      # فحص TypeScript
+npm run build     # بناء النسخة الكاملة
+npm run build:pages   # بناء نسخة ثابتة لـ GitHub Pages
+npm run build:mobile  # بناء نسخة ثابتة لتطبيق Android / Capacitor
+```
 
-</div>
+## تحويل المشروع إلى تطبيق من خلال GitHub
+
+### 1) نشر كتطبيق ويب قابل للتثبيت (PWA) عبر GitHub Pages
+1. ارفع المشروع إلى مستودع GitHub (باستخدام زر **GitHub**).
+2. من إعدادات المستودع على GitHub افتح: **Settings → Pages**.
+3. اختر **Source: GitHub Actions**.
+4. سيعمل ملف `.github/workflows/deploy-pages.yml` تلقائياً عند كل `push` على `main` لاختبار المشروع وبنائه ونشره كـ HTTPS PWA يمكنك تثبيته مباشرة على الموبايل أو الكمبيوتر (أو تحويله عبر PWABuilder).
+
+### 2) استخراج ملف تطبيق أندرويد (APK) جاهز
+1. افتح تبويب **Actions** داخل مستودع GitHub.
+2. اختر **Build Android APK (Capacitor)** ثم اضغط **Run workflow**.
+3. بعد انتهاء البناء ستجد ملف `excel-academy-android-apk` جاهزاً للتحميل من قسم **Artifacts**.
+
+## ملاحظة حول التصدير إلى Google Drive
+ملف `firebase-applet-config.json` يحتوي على إعدادات Firebase Web العامة اللازمة لتسجيل الدخول بـ Google. بعد نشر التطبيق على نطاق جديد (مثل `username.github.io`)، أضف النطاق إلى **Authorized Domains** داخل إعدادات **Firebase Authentication** حتى يعمل تسجيل الدخول وتصدير الملفات إلى Google Drive بسلاسة.

@@ -1,0 +1,16 @@
+{
+  "appId": "com.excelacademy.eg",
+  "appName": "أكاديمية إكسل بالمصري",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#0F7652",
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "automatic",
+    "backgroundColor": "#0F7652"
+  }
+}

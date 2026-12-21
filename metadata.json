@@ -1,0 +1,8 @@
+{
+  "name": "2-أكاديمية إكسل بالمصري",
+  "description": "أكاديمية تعليمية تفاعلية لشرح وتجربة كل معادلات Microsoft Excel بالعامية المصرية وتعمل بالكامل بدون إنترنت.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
