@@ -2,50 +2,122 @@ name: Build Android APK (Capacitor)
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "نشر ملف APK في صفحة Releases لسهولة التحميل المباشر على الموبايل"
+        type: boolean
+        default: true
+      release_tag:
+        description: "اسم الإصدار (Tag) عند النشر"
+        type: string
+        default: "android-latest"
   push:
     tags:
       - "v*"
+
+permissions:
+  contents: write
 
 jobs:
   android-apk:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: 22
 
       - name: Setup Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
 
       - name: Install project dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Run unit tests & type check
+        run: |
+          npm test
+          npm run lint
+
       - name: Build static mobile web bundle
         run: npm run build:mobile
 
-      - name: Add Capacitor Android platform and sync
+      - name: Install Capacitor 7 & asset tools
+        run: npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/assets sharp
+
+      - name: Add Capacitor Android platform
         run: |
-          npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
           npx cap add android
           npx cap sync android
 
-      - name: Build debug APK
+      - name: Prepare high-res Android icon & splash assets
+        run: |
+          mkdir -p resources
+          node -e '
+            const sharp = require("sharp");
+            (async () => {
+              await sharp("public/pwa-512x512.png")
+                .resize(1024, 1024, { fit: "contain", background: "#0F7652" })
+                .png()
+                .toFile("resources/icon-only.png");
+
+              await sharp("public/pwa-maskable-512x512.png")
+                .resize(1024, 1024, { fit: "contain", background: "#0F7652" })
+                .png()
+                .toFile("resources/icon-foreground.png");
+
+              await sharp({
+                create: { width: 1024, height: 1024, channels: 4, background: "#0F7652" }
+              }).png().toFile("resources/icon-background.png");
+
+              const logo = await sharp("public/pwa-512x512.png")
+                .resize(520, 520, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
+                .toBuffer();
+
+              await sharp({
+                create: { width: 2732, height: 2732, channels: 4, background: "#0F7652" }
+              }).composite([{ input: logo, gravity: "center" }]).png().toFile("resources/splash.png");
+
+              await sharp({
+                create: { width: 2732, height: 2732, channels: 4, background: "#0B1210" }
+              }).composite([{ input: logo, gravity: "center" }]).png().toFile("resources/splash-dark.png");
+            })();
+          '
+          npx @capacitor/assets generate --android --iconBackgroundColor '#0F7652' --splashBackgroundColor '#0F7652' --iconBackgroundColorDark '#0B1210' --splashBackgroundColorDark '#0B1210'
+
+      - name: Sync Android project & grant gradlew permission
+        run: |
+          npx cap sync android
+          chmod +x ./android/gradlew
+
+      - name: Build Android APK
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon
 
+      - name: Prepare named APK file
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk excel-academy-eg.apk
+
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
-          name: excel-academy-android-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: excel-academy-eg-apk
+          path: excel-academy-eg.apk
           if-no-files-found: error
+
+      - name: Publish direct-download GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }}
+          name: "أكاديمية إكسل بالمصري — Android APK"
+          body: "اضغط على ملف excel-academy-eg.apk بالأسفل لتحميله وتثبيته مباشرة على موبايل أندرويد. يعمل التطبيق بالكامل بدون إنترنت."
+          files: excel-academy-eg.apk
+          make_latest: "true"
